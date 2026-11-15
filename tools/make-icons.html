@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>アイコン生成(開発用)</title>
+<style>
+  body { font: 16px/1.5 -apple-system, "Hiragino Sans", sans-serif; margin: 1rem; }
+  figure { display: inline-block; margin: 0 1rem 1rem 0; } img { display: block; border: 1px solid #ccc; }
+  a { display: inline-block; min-height: 44px; line-height: 44px; }
+</style>
+</head>
+<body>
+<h1>アイコン生成(開発時のみ)</h1>
+<p>Canvasの図形だけで3種のPNGを描きます(外部素材・外部URLなし)。各リンクで保存し、icons/ に置いてください。実ファイルは <code>node tools/make-icons.mjs</code> でも同じ図柄で生成できます。</p>
+<div id="out"></div>
+<script>
+  // 座標は tools/make-icons.mjs と同じ(単位座標 0..1)
+  function rr(ctx, x0, y0, x1, y1, r, s) { ctx.beginPath(); ctx.roundRect(x0 * s, y0 * s, (x1 - x0) * s, (y1 - y0) * s, r * s); ctx.fill(); }
+  function draw(size) {
+    const c = document.createElement('canvas'); c.width = c.height = size; const ctx = c.getContext('2d'), s = size;
+    ctx.fillStyle = '#1f6feb'; ctx.fillRect(0, 0, s, s);
+    ctx.fillStyle = '#fff';
+    rr(ctx, 0.27, 0.715, 0.73, 0.765, 0.01, s); rr(ctx, 0.19, 0.64, 0.28, 0.84, 0.025, s); rr(ctx, 0.72, 0.64, 0.81, 0.84, 0.025, s);
+    rr(ctx, 0.28, 0.68, 0.34, 0.80, 0.015, s); rr(ctx, 0.66, 0.68, 0.72, 0.80, 0.015, s);
+    ctx.fillStyle = '#d9f24a'; ctx.beginPath(); ctx.arc(0.5 * s, 0.36 * s, 0.2 * s, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(0.5 * s, 0.36 * s, 0.2 * s, 0, Math.PI * 2); ctx.clip();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.022 * s;
+    for (const cx of [0.2, 0.8]) { ctx.beginPath(); ctx.arc(cx * s, 0.36 * s, 0.2 * s, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.restore();
+    return c;
+  }
+  const out = document.getElementById('out');
+  for (const [name, size] of [['icon-192.png', 192], ['icon-512.png', 512], ['apple-touch-icon.png', 180]]) {
+    const c = draw(size); const fig = document.createElement('figure');
+    const img = document.createElement('img'); img.width = Math.min(size, 160); img.height = Math.min(size, 160); img.alt = name;
+    const a = document.createElement('a'); a.textContent = `${name} を保存`; a.download = name;
+    c.toBlob((b) => { const u = URL.createObjectURL(b); img.src = u; a.href = u; });
+    fig.append(img, a); out.append(fig);
+  }
+</script>
+</body>
+</html>

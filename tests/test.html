@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>テスト結果</title>
+<style>
+  body { font: 16px/1.5 -apple-system, "Hiragino Sans", sans-serif; margin: 1rem; background: #fff; color: #111; }
+  #summary { font-weight: 700; padding: .5rem; border-radius: 6px; margin-bottom: 1rem; }
+  #summary.pass { background: #d9f2e0; color: #0b5a22; } #summary.fail { background: #fde0e0; color: #8a1111; }
+  ul { list-style: none; padding: 0; } li { padding: .25rem .5rem; border-bottom: 1px solid #eee; }
+  li.pass b { color: #0b7a2a; } li.fail { background: #fde0e0; } li.fail b { color: #c00; } .err { color: #c00; display: block; }
+</style>
+</head>
+<body>
+<h1>テスト結果(T02〜T06)</h1>
+<p>?fail=1 を付けると、意図的に失敗するテストを1件追加します(FAIL表示の確認用)。</p>
+<div id="summary">実行中…</div>
+<ul id="list"></ul>
+<script type="module">
+  import { createRunner } from './harness.js';
+  import { register } from './cases.js';
+  const { t, run } = createRunner();
+  register(t);
+  if (new URLSearchParams(location.search).get('fail') === '1') {
+    t.test('(意図的に失敗するテスト)', () => { throw new Error('これは確認用の失敗です'); });
+  }
+  const results = await run();
+  const list = document.getElementById('list');
+  for (const r of results) {
+    const li = document.createElement('li'); li.className = r.pass ? 'pass' : 'fail';
+    const b = document.createElement('b'); b.textContent = r.pass ? 'PASS' : 'FAIL';
+    li.append(b, ' ', r.name);
+    if (!r.pass) { const e = document.createElement('span'); e.className = 'err'; e.textContent = r.error; li.append(e); }
+    list.append(li);
+  }
+  const fails = results.filter((r) => !r.pass).length;
+  const s = document.getElementById('summary');
+  s.className = fails ? 'fail' : 'pass';
+  s.textContent = fails ? `FAIL ${fails} 件 / 全 ${results.length} 件` : `全 ${results.length} 件 PASS`;
+  document.title = (fails ? 'FAIL ' : 'PASS ') + document.title;
+</script>
+</body>
+</html>
