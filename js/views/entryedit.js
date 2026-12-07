@@ -1,6 +1,6 @@
 // S2 編集モード(?edit=<recordId>)。T17。日付も変更可。「更新する」「削除」。不正値は保存せず元の値が残る。
 import { h, guardClick, createStepper, toast, confirmDialog, showBanner, showFieldError, clearFieldError, setFieldMessage } from '../ui.js';
-import { getEquipment, LIMITS } from '../master.js';
+import { getEquipment, LIMITS, repUnit } from '../master.js';
 import * as L from '../logic.js';
 
 export function renderEdit(container, { route, store }) {
@@ -32,8 +32,9 @@ export function renderEdit(container, { route, store }) {
     addField('distance', '距離(任意)', createStepper({ value: rec.distanceKm, min: 0.1, max: LIMITS.distanceMax, step: 0.1, decimals: 1, label: '距離', unit: 'km', onChange: clr('distance') }));
   } else {
     const wl = eq.id === 'dumbbell' ? '重量(片手kg)' : eq.recordType === 'rs_optw' ? '重量(任意)' : '重量';
-    addField('weight', wl, createStepper({ value: rec.weightKg, min: 1, max: LIMITS.weightMax, step: 1, decimals: 1, label: wl, unit: 'kg', onChange: clr('weight') }));
-    addField('reps', '回数', createStepper({ value: rec.reps, min: LIMITS.repsMin, max: LIMITS.repsMax, step: 1, label: '回数', unit: '回', onChange: clr('reps') }));
+    if (!eq.bodyweight) addField('weight', wl, createStepper({ value: rec.weightKg, min: 1, max: LIMITS.weightMax, step: 1, decimals: 1, label: wl, unit: 'kg', onChange: clr('weight') }));
+    const rl = repUnit(eq) === '秒' ? '保持する秒数' : '回数';
+    addField('reps', rl, createStepper({ value: rec.reps, min: LIMITS.repsMin, max: LIMITS.repsMax, step: 1, label: rl, unit: repUnit(eq), onChange: clr('reps') }));
     addField('sets', 'セット数', createStepper({ value: rec.sets, min: LIMITS.setsMin, max: LIMITS.setsMax, step: 1, label: 'セット数', unit: 'セット', onChange: clr('sets') }));
   }
   dateInput.addEventListener('input', () => setFieldMessage(dateInput, '', 'error'));

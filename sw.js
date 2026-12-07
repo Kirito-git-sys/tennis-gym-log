@@ -1,7 +1,7 @@
 // Service Worker(NFR-01 オフライン動作)。installで全ファイルをprecache、fetchはcache-first、
 // ナビゲーションはindex.htmlへフォールバック、activateで旧版キャッシュを削除。外部オリジンへは一切触れない。
 // 更新: ファイルを変更したら CACHE_VERSION を上げる。新SWは待機し、アプリを全て閉じて開き直した次回起動から反映される。
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v3';
 const CACHE_PREFIX = 'tennis-gym-log-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
@@ -23,6 +23,7 @@ const PRECACHE = [
   'js/exporter.js',
   'js/importer.js',
   'js/plan.js',
+  'js/planner.js',
   'js/ui.js',
   'js/views/today.js',
   'js/views/entry.js',
@@ -31,6 +32,7 @@ const PRECACHE = [
   'js/views/history.js',
   'js/views/recordrow.js',
   'js/views/settings.js',
+  'js/views/planner.js',
 ];
 
 self.addEventListener('install', (event) => {

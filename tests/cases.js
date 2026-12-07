@@ -9,13 +9,14 @@ import * as L from '../js/logic.js';
 import { buildExport, exportFileName, performExport, markExported, exportStatusText, deriveByTrack } from '../js/exporter.js';
 import { parseImportText } from '../js/importer.js';
 import { validatePlan, importPlan, parsePlanText, todaysPlan, planWeightView, PLAN_WEIGHT_NOTE } from '../js/plan.js';
+import { generatePlan, normalizeOptions, targetFor, getTheme, THEMES } from '../js/planner.js';
 
 export function register(t) {
   const { test, eq, ok, notOk } = t;
 
   // ---- T02 master ----
-  test('T02 件数=17', () => eq(EQUIPMENT.length, 17));
-  test('T02 idが一意', () => eq(new Set(EQUIPMENT.map((e) => e.id)).size, 17));
+  test('T02 件数=22', () => eq(EQUIPMENT.length, 22));
+  test('T02 idが一意', () => eq(new Set(EQUIPMENT.map((e) => e.id)).size, 22));
   test('T02 タグが語彙内(語彙は7種)', () => {
     eq(TAG_VOCABULARY.length, 7);
     ok(EQUIPMENT.every((e) => e.tags.every((g) => TAG_VOCABULARY.includes(g))));
@@ -27,9 +28,9 @@ export function register(t) {
     const e = getEquipment('treadmill'); eq(e.recordType, 'dur'); eq(e.tags, ['有酸素']);
   });
   test('T02 シットアップベンチはrs_optw', () => eq(getEquipment('situp_bench').recordType, 'rs_optw'));
-  test('T02 recordType内訳 wrs=15/rs_optw=1/dur=1', () => {
+  test('T02 recordType内訳 wrs=15/rs_optw=6/dur=1', () => {
     const c = (k) => EQUIPMENT.filter((e) => e.recordType === k).length;
-    eq([c('wrs'), c('rs_optw'), c('dur')], [15, 1, 1]);
+    eq([c('wrs'), c('rs_optw'), c('dur')], [15, 6, 1]);
   });
   test('T02 効果説明note/sourceは全てnull', () => ok(EQUIPMENT.every((e) => e.note === null && e.source === null)));
   test('T02 設計2.2の表と一致(id順・名称・タグ)', () => {
@@ -43,6 +44,8 @@ export function register(t) {
       ['leg_curl', 'レッグカール', ['下肢']], ['leg_extension', 'レッグエクステンション', ['下肢']],
       ['functional_trainer', 'ファンクショナルトレーナー', []], ['dumbbell', 'ダンベル', []],
       ['treadmill', 'ルームランナー', ['有酸素']],
+      ['plank', 'プランク（自重）', ['体幹']], ['side_plank', 'サイドプランク（自重）', ['体幹']],
+      ['dead_bug', 'デッドバグ（自重）', ['体幹']], ['bird_dog', 'バードドッグ（自重）', ['体幹']], ['russian_twist', 'ロシアンツイスト（自重）', ['体幹']],
     ];
     eq(EQUIPMENT.map((e) => [e.id, e.name, e.tags]), exp);
   });
@@ -575,13 +578,13 @@ export function register(t) {
     s = add(s, 'dumbbell', a, rin('10'), D(10)); s = add(s, 'dumbbell', b, rin('20'), D(11)); s = add(s, 'dumbbell', a, rin('12'), D(12));
     eq(trends(s, 'dumbbell', a), ['↑', '－']); eq(trends(s, 'dumbbell', b), ['－']);
   });
-  test('T18 セレクタ: 固定15+登録種目、削除済みは記録があれば「(削除済み)」付きで残る', () => {
+  test('T18 セレクタ: 固定20+登録種目、削除済みは記録があれば「(削除済み)」付きで残る', () => {
     let s = L.registerExercise(initialState(), 'dumbbell', 'カール', ['腕']).state; s = L.registerExercise(s, 'dumbbell', '空', ['腕']).state;
     const [a, b] = s.customExercises.map((e) => e.id);
     s = add(s, 'dumbbell', a, rin('10'), D(10));
     s = L.deleteExercise(s, a).state; s = L.deleteExercise(s, b).state;
     const tr = L.historyTracks(s);
-    eq(tr.filter((t) => t.exerciseId === null).length, 15);
+    eq(tr.filter((t) => t.exerciseId === null).length, 20);
     eq(tr.filter((t) => t.exerciseId).map((t) => t.label), ['ダンベル / カール(削除済み)']);
     eq(L.recordsOfTrack(s, 'dumbbell', a).length, 1);
   });
@@ -591,10 +594,10 @@ export function register(t) {
   test('T19 ファイル名 tennis-gym-log_YYYYMMDD-HHmm.json(ローカル時刻)', () => {
     eq(exportFileName(new Date(2026, 10, 5, 9, 7)), 'tennis-gym-log_20261105-0907.json');
   });
-  test('T19 必須トップレベル・件数・master17・rules', () => {
+  test('T19 必須トップレベル・件数・master22・rules', () => {
     const s = richState(); const e = buildExport(s, NOW1);
     eq(Object.keys(e), ['schemaVersion', 'app', 'description', 'exportedAt', 'master', 'customExercises', 'baselines', 'records', 'plan', 'rules', 'derived', 'meta']);
-    eq([e.schemaVersion, e.app, e.exportedAt, e.master.equipment.length, e.master.masterVersion], [1, 'tennis-gym-log', NOW1.toISOString(), 17, 1]);
+    eq([e.schemaVersion, e.app, e.exportedAt, e.master.equipment.length, e.master.masterVersion], [1, 'tennis-gym-log', NOW1.toISOString(), 22, 1]);
     eq(e.master.tagVocabulary.length, 7);
     eq(e.records.length, s.records.length); eq(e.customExercises.length, 2); eq(e.baselines.length, Object.keys(s.baselines).length);
     eq([e.rules.retrievedAt, e.rules.incrementPercent, e.rules.source], ['2026-11-15', { min: 2, max: 10 }, 'ACSM 2009 Position Stand（進行の目安）']);
@@ -667,7 +670,7 @@ export function register(t) {
   test('T20 新規コードに外部送信の経路がない(fetch/XMLHttpRequest/sendBeacon/WebSocket/外部URL)', async () => {
     let fs; try { fs = await import('node:fs'); } catch (e) { return; } // ブラウザでは対象外
     const base = new URL('../js/', import.meta.url);
-    for (const f of ['exporter.js', 'importer.js', 'plan.js', 'views/settings.js', 'views/today.js', 'views/history.js', 'views/recordrow.js', 'views/entryedit.js']) {
+    for (const f of ['exporter.js', 'importer.js', 'plan.js', 'views/settings.js', 'views/today.js', 'views/history.js', 'views/recordrow.js', 'views/entryedit.js', 'planner.js', 'views/planner.js']) {
       const src = fs.readFileSync(new URL(f, base), 'utf8');
       notOk(/\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource)\b/.test(src.replace(/\/\/.*$/gm, '')), `${f} に外部通信API`);
       notOk(/https?:\/\//.test(src), `${f} に外部URL`);
@@ -893,7 +896,7 @@ export function register(t) {
   });
   test('T24 書き出しJSONに、手順書が「Claudeが読む情報」として使う項目が揃う(基準値・直近記録・提案範囲・登録種目・種目マスタ・出典・免責)', () => {
     const e = JSON.parse(JSON.stringify(buildExport(t24State(), NOW1)));
-    ok(e.master.equipment.length === 17 && e.master.equipment.every((x) => x.id && x.tags && x.recordType));
+    ok(e.master.equipment.length === 22 && e.master.equipment.every((x) => x.id && x.tags && x.recordType));
     ok(e.customExercises.every((x) => 'deletedAt' in x && x.name && x.tags.length));
     ok(e.baselines.find((b) => b.equipmentId === 'leg_press').history.length === 1);
     const bt = e.derived.byTrack.find((x) => x.equipmentId === 'leg_press');
@@ -1383,5 +1386,78 @@ export function register(t) {
     const src = fs.readFileSync(new URL('../js/views/history.js', import.meta.url), 'utf8');
     ok(src.includes('器具別') && src.includes('部位別') && src.includes('data-history-select') && src.includes('view=part') && src.includes('localDateStr'));
     notOk(/fetch|https?:\/\//.test(src));
+  });
+
+  // ---- FR-14 アプリ内プラン作成 ----
+  const MON = new Date(2026, 11, 7, 9, 0, 0); // 2026-12-07(月)
+  const base14 = (kg, reps) => L.saveBaseline(initialState(), 'leg_press', null, { weight: kg, reps, reviewWeeks: 4 }, { now: new Date(2026, 11, 3) }).state;
+  test('FR14 全テーマの器具IDが実在し、作ったプランが取り込み検証を通る', () => {
+    for (const th of THEMES) {
+      ok([...th.primary, ...th.secondary].every((id) => getEquipment(id)), th.id);
+      const r = generatePlan(initialState(), { themeId: th.id, weekdays: [1, 3, 5], count: 6, sets: 3, core: 0, run: 'none' }, { now: MON });
+      ok(r.ok); const v = validatePlan(r.plan, initialState(), { allowImportedAt: true }); ok(v.ok, JSON.stringify(v.errors));
+      eq(r.plan.days.map((d) => d.date), ['2026-12-07', '2026-12-09', '2026-12-11']);
+      ok(r.plan.days.every((d) => d.items.length === 6 && new Set(d.items.map((i) => i.equipmentId)).size === 6), th.id);
+    }
+  });
+  test('FR14 連日は同じ部位を入れない(予定どうし・前日の実績)', () => {
+    const r = generatePlan(initialState(), { weekdays: [1, 2], count: 6 }, { now: MON });
+    const [a, b] = r.plan.days;
+    notOk(b.focus.some((t) => t !== '有酸素' && a.focus.includes(t)), JSON.stringify([a.focus, b.focus]));
+    const s = L.addRecord(initialState(), 'leg_press', null, { weight: 50, reps: 10, sets: 1 }, { now: new Date(2026, 11, 6), date: '2026-12-06' }).state;
+    notOk(generatePlan(s, { weekdays: [1] }, { now: MON }).plan.days[0].focus.includes('下肢'));
+  });
+  test('FR14 重量: 未計測はnull / 12回超は+下限 / 範囲内は維持 / 常に基準値の範囲', () => {
+    const c = { equipmentId: 'leg_press', exerciseId: null };
+    eq(targetFor(initialState(), c, getTheme('balance')).weightKg, null);
+    eq(targetFor(base14(75, 20), c, getTheme('balance')).weightKg, 77);
+    eq(targetFor(base14(75, 10), c, getTheme('balance')).weightKg, 75);
+    eq(targetFor(base14(75, 10), c, getTheme('endurance')).weightKg, null);
+    eq(targetFor(base14(75, 20), c, getTheme('endurance')).weightKg, 75);
+    eq(targetFor(base14(75, 20), c, getTheme('balance')).reps, 10);
+  });
+  test('FR14 曜日なしは拒否、不正な選択は初期値、記録は変えない', () => {
+    notOk(generatePlan(initialState(), { weekdays: [] }, { now: MON }).ok);
+    eq(normalizeOptions({ themeId: 'x', count: 99, sets: 0 }), { themeId: 'core', weekdays: [1, 3, 5], count: 6, sets: 3, core: 3, run: 'auto' });
+    const s = base14(75, 20); const before = JSON.stringify(s); generatePlan(s, {}, { now: MON }); eq(JSON.stringify(s), before);
+  });
+  test('FR15 初回計測は当日の1セットの記録にもなる。不正値は何も保存しない', () => {
+    const s0 = initialState();
+    const r = L.saveBaselineWithRecord(s0, 'leg_press', null, { weight: 75, reps: 20, reviewWeeks: 4 }, { now: MON });
+    ok(r.ok); eq(r.state.records.map((x) => [x.date, x.weightKg, x.reps, x.sets]), [['2026-12-07', 75, 20, 1]]);
+    eq(r.state.baselines.leg_press.weightKg, 75);
+    notOk(L.saveBaselineWithRecord(s0, 'leg_press', null, { weight: 0, reps: 20, reviewWeeks: 4 }).ok); eq(s0.records.length, 0);
+    const p = L.saveBaselineWithRecord(s0, 'plank', null, { weight: '', reps: 40, reviewWeeks: 4 }, { now: MON });
+    ok(p.ok); eq(L.recordValueText(p.record), '40秒×1セット');
+  });
+  test('FR16 自重の体幹とルームランナーがプランに入り、検証を通る', () => {
+    const g = (o) => generatePlan(initialState(), o, { now: MON }).plan;
+    const p = g({});
+    ok(validatePlan(p, initialState(), { allowImportedAt: true }).ok);
+    eq(p.days.map((d) => d.items.filter((i) => getEquipment(i.equipmentId).bodyweight).length), [3, 3, 3]);
+    eq([p.days[0].items[0].equipmentId, p.days[0].items[0].durationMin], ['treadmill', 5]);
+    const last = (o) => { const it = g(o).days[0].items; return it[it.length - 1]; };
+    eq(last({ run: 'stamina' }).durationMin, 30);
+    eq(last({ themeId: 'footwork' }).durationMin, 16);
+    eq(last({ themeId: 'endurance' }).durationMin, 30);
+    notOk(g({ run: 'none', core: 0 }).days[0].items.some((i) => i.equipmentId === 'treadmill' || getEquipment(i.equipmentId).bodyweight));
+    const consec = g({ weekdays: [1, 2] });
+    notOk(consec.days[1].items.some((i) => getEquipment(i.equipmentId).tags.includes('体幹')));
+  });
+  test('FR18 連日は上半身と下半身・体幹に分けて両日とも6種類、中1日あけば全身', () => {
+    const strength = (d) => d.items.filter((i) => i.equipmentId !== 'treadmill' && !getEquipment(i.equipmentId).bodyweight);
+    const tags = (d) => new Set(d.items.flatMap((i) => getEquipment(i.equipmentId).tags).filter((t) => t !== '有酸素'));
+    for (const th of THEMES) {
+      const days = generatePlan(initialState(), { themeId: th.id, weekdays: [1, 2, 3] }, { now: MON }).plan.days;
+      eq(days.map((d) => strength(d).length), [6, 6, 6], th.id);
+      for (let i = 1; i < days.length; i++) notOk([...tags(days[i])].some((t) => tags(days[i - 1]).has(t)), th.id);
+    }
+    const gap = generatePlan(initialState(), { weekdays: [1, 3] }, { now: MON }).plan.days;
+    ok(gap.every((d) => tags(d).has('下肢') && tags(d).has('背中') && tags(d).has('体幹')));
+  });
+  test('FR18 前日の実績がある連日は、その部位を避ける組から始める', () => {
+    const s = L.addRecord(initialState(), 'leg_press', null, { weight: 50, reps: 10, sets: 1 }, { now: new Date(2026, 11, 6), date: '2026-12-06' }).state;
+    const d = generatePlan(s, { weekdays: [1, 2] }, { now: MON }).plan.days[0];
+    notOk(d.items.some((i) => getEquipment(i.equipmentId).tags.includes('下肢')));
   });
 }

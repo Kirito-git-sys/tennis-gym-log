@@ -6,6 +6,7 @@ import * as today from './views/today.js';
 import * as entry from './views/entry.js';
 import * as history from './views/history.js';
 import * as settings from './views/settings.js';
+import * as planner from './views/planner.js';
 
 export const store = createStore(window.localStorage);
 const ctx = { store };
@@ -13,6 +14,7 @@ const ctx = { store };
 const ROUTES = {
   today: { view: today, tab: 'today', title: '今日' },
   entry: { view: entry, tab: 'today', title: '器具別入力' },
+  planner: { view: planner, tab: 'today', title: 'プラン作成' },
   history: { view: history, tab: 'history', title: '履歴・設定' },
   settings: { view: settings, tab: 'history', title: '履歴・設定' },
 };

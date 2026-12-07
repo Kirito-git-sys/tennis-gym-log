@@ -1,15 +1,16 @@
 // S1 今日(T16/T23): 今日の予定、器具17項目(部位タグ付き)、今日の記録、書き出し未実施日数。
 import { h } from '../ui.js';
-import { EQUIPMENT } from '../master.js';
+import { EQUIPMENT, repUnit } from '../master.js';
 import { localDateStr, fmtNum } from '../util.js';
 import { todaysPlan, planWeightView } from '../plan.js';
 import { exportStatusText } from '../exporter.js';
 import { recordRow } from './recordrow.js';
 
-function planItemText(it, eq, state) {
+export function planItemText(it, eq, state) {
   const parts = [];
-  if (it.reps != null && it.sets != null) parts.push(`${it.reps}回×${it.sets}セット`);
-  else if (it.reps != null) parts.push(`${it.reps}回`);
+  const u = repUnit(eq);
+  if (it.reps != null && it.sets != null) parts.push(`${it.reps}${u}×${it.sets}セット`);
+  else if (it.reps != null) parts.push(`${it.reps}${u}`);
   else if (it.sets != null) parts.push(`${it.sets}セット`);
   if (eq.recordType === 'dur') {
     if (it.durationMin != null) parts.push(`${fmtNum(it.durationMin)}分`);
@@ -32,6 +33,10 @@ export function render(container, { store }) {
   const root = h('section', { 'data-view': 'today' });
   container.append(root);
   root.append(h('p', { class: 'muted export-note', 'data-export-note': '1' }, exportStatusText(state, today), ' ', h('a', { href: '#/settings' }, '書き出しは設定から')));
+
+  root.append(h('a', { class: 'row-link card', href: '#/planner', 'data-plan-link': '1' },
+    h('span', { class: 'grow' }, h('span', { class: 'name' }, state.plan ? 'プランを見る・作り直す' : 'プランを作る'),
+      h('span', { class: 'muted' }, '強化したいテーマから器具と回数を提案'))));
 
   // ---- 今日の予定(プランがある場合のみ。入力欄は変更しない) ----
   if (state.plan) {

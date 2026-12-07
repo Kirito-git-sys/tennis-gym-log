@@ -1,7 +1,7 @@
 // S2 器具別入力(T08〜T15): 記録フォーム、保存、FR-09警告、初回計測、提案パネル/採用、種目登録、ルームランナー。
 // 編集モード(?edit=)は entryedit.js(T17)。
-import { h, guardClick, createStepper, toast, setFieldMessage, clearFieldError, showFieldError, showBanner } from '../ui.js';
-import { getEquipment, SUGGEST_RULE, WARN_RATIO, LIMITS } from '../master.js';
+import { h, guardClick, createStepper, toast, setFieldMessage, clearFieldError, showFieldError, showBanner, rerender } from '../ui.js';
+import { getEquipment, SUGGEST_RULE, WARN_RATIO, LIMITS, repUnit } from '../master.js';
 import { calcRange, suggestAvailability, reviewDate, checkJump } from '../suggest.js';
 import * as V from '../validate.js';
 import * as L from '../logic.js';
@@ -81,13 +81,15 @@ export function render(container, { route, store }) {
   const prev = L.latestRecord(state0, eq.id, exId);
   const preset = L.presetFor(state0, eq.id, exId);
   const isDur = eq.recordType === 'dur';
+  const unit = repUnit(eq);
+  const repsLabel = unit === '秒' ? '保持する秒数' : '回数';
   const weightLabel = eq.id === 'dumbbell' ? '重量(片手kg)' : eq.recordType === 'rs_optw' ? '重量(任意)' : '重量';
 
   if (prev) {
     root.append(h('p', { class: 'prev', 'data-prev': '1' }, '前回 ', prev.date, ' ',
       isDur
         ? `${fmtNum(prev.durationMin)}分${prev.distanceKm != null ? ` ${fmtNum(prev.distanceKm)}km` : ''}`
-        : `${prev.weightKg != null ? `${fmtNum(prev.weightKg)}kg` : '重量なし'}×${prev.reps}回×${prev.sets}セット`));
+        : L.recordValueText(prev)));
   }
 
   const steppers = {};
@@ -104,11 +106,11 @@ export function render(container, { route, store }) {
       const warn = r.ok && r.value !== null && checkJump(prevWeight, r.value).warn;
       setFieldMessage(steppers.weight.input, warn ? `前回より${Math.round(WARN_RATIO * 100)}%を超える増加です(暫定の目安)` : '', 'warn');
     };
-    addField('weight', weightLabel, createStepper({
+    if (!eq.bodyweight) addField('weight', weightLabel, createStepper({
       value: preset.weightKg, min: 1, max: LIMITS.weightMax, step: 1, decimals: 1, label: weightLabel, unit: 'kg',
       onChange: () => { clearFieldError(steppers.weight.input); updateWarn(); },
     }));
-    addField('reps', '回数', createStepper({ value: preset.reps, min: LIMITS.repsMin, max: LIMITS.repsMax, step: 1, label: '回数', unit: '回', onChange: () => clearFieldError(steppers.reps.input) }));
+    addField('reps', repsLabel, createStepper({ value: preset.reps, min: LIMITS.repsMin, max: LIMITS.repsMax, step: 1, label: repsLabel, unit, onChange: () => clearFieldError(steppers.reps.input) }));
     addField('sets', 'セット数', createStepper({ value: preset.sets, min: LIMITS.setsMin, max: LIMITS.setsMax, step: 1, label: 'セット数', unit: 'セット', onChange: () => clearFieldError(steppers.sets.input) }));
   }
 
@@ -138,31 +140,31 @@ export function render(container, { route, store }) {
     const baseInfo = h('div', { 'data-baseline-info': '1' });
     const details = h('details', { class: 'card', 'data-baseline': '1' }, h('summary', {}, '初回計測'));
     const bw = createStepper({ value: null, min: 1, max: LIMITS.weightMax, step: 1, decimals: 1, label: '計測の重量', unit: 'kg', onChange: () => clearFieldError(bw.input) });
-    const br = createStepper({ value: null, min: LIMITS.repsMin, max: LIMITS.repsMax, step: 1, label: '計測の回数', unit: '回', onChange: () => clearFieldError(br.input) });
+    const br = createStepper({ value: null, min: LIMITS.repsMin, max: LIMITS.repsMax, step: 1, label: `計測の${repsLabel}`, unit, onChange: () => clearFieldError(br.input) });
     const weeks = h('select', { 'aria-label': '見直し間隔(週)' });
     for (let i = LIMITS.reviewWeeksMin; i <= LIMITS.reviewWeeksMax; i++) weeks.append(h('option', { value: String(i) }, `${i}週`));
     const cur0 = state0.baselines[key];
     if (cur0) { bw.setValue(cur0.weightKg); br.setValue(cur0.reps); }
     weeks.value = String(cur0 ? cur0.reviewWeeks : 4);
     const bsave = h('button', { class: 'btn primary', type: 'button', 'data-baseline-save': '1', disabled: readOnly }, '計測を保存');
-    details.append(
+    details.append(...[
       baseInfo,
-      h('p', { class: 'muted' }, 'セット数は1回で固定です。' + (eq.recordType === 'rs_optw' ? '重量は任意です(入れない場合は提案を出しません)。' : '')),
-      h('div', { class: 'field' }, h('label', {}, eq.recordType === 'rs_optw' ? '重量(任意)' : weightLabel), bw.el),
-      h('div', { class: 'field' }, h('label', {}, '回数'), br.el),
+      h('p', { class: 'muted' }, 'セット数は1回で固定です。保存すると今日の記録にもなります（「記録する」を押し直す必要はありません）。' + (eq.recordType === 'rs_optw' && !eq.bodyweight ? '重量は任意です(入れない場合は提案を出しません)。' : '')),
+      eq.bodyweight ? null : h('div', { class: 'field' }, h('label', {}, eq.recordType === 'rs_optw' ? '重量(任意)' : weightLabel), bw.el),
+      h('div', { class: 'field' }, h('label', {}, repsLabel), br.el),
       h('div', { class: 'field' }, h('label', {}, '見直し間隔(本人設定・出典なし)'), weeks),
       bsave,
-    );
+    ].filter(Boolean));
 
     const refreshBaseInfo = () => {
       baseInfo.textContent = '';
       const b = store.getState().baselines[key];
       if (!b) { baseInfo.append(h('p', { class: 'muted' }, 'まだ計測していません(未計測でも記録できます)')); return; }
-      baseInfo.append(h('p', { 'data-baseline-current': '1' }, '現在の基準値: ', `${b.weightKg != null ? fmtNum(b.weightKg) + 'kg' : '重量なし'}×${b.reps}回`, ` (${localDateStr(new Date(b.measuredAt))})`));
+      baseInfo.append(h('p', { 'data-baseline-current': '1' }, '現在の基準値: ', `${eq.bodyweight ? '' : (b.weightKg != null ? fmtNum(b.weightKg) + 'kg' : '重量なし') + '×'}${b.reps}${unit}`, ` (${localDateStr(new Date(b.measuredAt))})`));
       const hist = [...(b.history || [])].reverse();
       if (hist.length) {
         baseInfo.append(h('p', { class: 'muted' }, '過去の計測'),
-          h('ul', { class: 'plain', 'data-baseline-history': '1' }, hist.map((x) => h('li', {}, `${localDateStr(new Date(x.measuredAt))} ${x.weightKg != null ? fmtNum(x.weightKg) + 'kg' : '重量なし'}×${x.reps}回`))));
+          h('ul', { class: 'plain', 'data-baseline-history': '1' }, hist.map((x) => h('li', {}, `${localDateStr(new Date(x.measuredAt))} ${eq.bodyweight ? '' : (x.weightKg != null ? fmtNum(x.weightKg) + 'kg' : '重量なし') + '×'}${x.reps}${unit}`))));
       }
     };
 
@@ -212,7 +214,7 @@ export function render(container, { route, store }) {
     };
 
     guardClick(bsave, () => {
-      const res = L.saveBaseline(store.getState(), eq.id, exId, { weight: bw.input.value, reps: br.input.value, reviewWeeks: weeks.value }, { now: new Date() });
+      const res = L.saveBaselineWithRecord(store.getState(), eq.id, exId, { weight: bw.input.value, reps: br.input.value, reviewWeeks: weeks.value }, { now: new Date() });
       clearFieldError(bw.input); clearFieldError(br.input);
       if (!res.ok) {
         if (res.errors.weight) showFieldError(bw.input, res.errors.weight);
@@ -223,9 +225,8 @@ export function render(container, { route, store }) {
       const c = store.commit(res.state);
       if (!c.ok) { showBanner(c.error || '保存できませんでした'); return false; }
       showBanner('');
-      toast('計測を保存しました');
-      refreshBaseInfo();
-      refreshSuggest(); // 記録の入力欄は変更しない
+      toast('計測を保存し、今日の記録にも追加しました');
+      rerender(); // 前回値・今日の記録を描き直す
     });
     refreshBaseInfo();
     refreshSuggest();

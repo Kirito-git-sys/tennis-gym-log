@@ -12,6 +12,8 @@ const E = (id, name, tags, recordType, custom = false) => ({
   tagsByExercise: custom, note: null, source: null,
 });
 
+const B = (id, name, unit) => ({ ...E(id, name, ['体幹'], 'rs_optw'), bodyweight: true, repUnit: unit });
+
 export const EQUIPMENT = [
   E('shoulder_press', 'ショルダープレス', ['肩', '腕'], 'wrs'),
   E('chest_press', 'チェストプレス', ['胸', '腕'], 'wrs'),
@@ -30,7 +32,17 @@ export const EQUIPMENT = [
   E('functional_trainer', 'ファンクショナルトレーナー', [], 'wrs', true),
   E('dumbbell', 'ダンベル', [], 'wrs', true),
   E('treadmill', 'ルームランナー', ['有酸素'], 'dur'),
+  // 器具を使わない体幹トレーニング。repUnit='秒' は回数欄を保持秒数として使う
+  B('plank', 'プランク（自重）', '秒'),
+  B('side_plank', 'サイドプランク（自重）', '秒'),
+  B('dead_bug', 'デッドバグ（自重）', '回'),
+  B('bird_dog', 'バードドッグ（自重）', '回'),
+  B('russian_twist', 'ロシアンツイスト（自重）', '回'),
 ];
+
+export function repUnit(eq) {
+  return (eq && eq.repUnit) || '回';
+}
 
 export function getEquipment(id) {
   return EQUIPMENT.find((e) => e.id === id) || null;

@@ -1,6 +1,6 @@
 // 記録・基準値・採用・種目登録の状態遷移(純関数、DOM非依存)。02_design.md 2.1 / 3章 / 4章 / 5章。
 // すべて「新しい state を返す」。保存(store.commit)は呼び出し側が行う。
-import { getEquipment, EQUIPMENT, TAG_VOCABULARY } from './master.js';
+import { getEquipment, EQUIPMENT, TAG_VOCABULARY, repUnit } from './master.js';
 import * as V from './validate.js';
 import { calcRange } from './suggest.js';
 import { newId, localDateStr, addDays, daysBetween } from './util.js';
@@ -114,6 +114,15 @@ export function saveBaseline(state, equipmentId, exerciseId, input, { now = new 
     measuredAt: now.toISOString(), reviewWeeks: k.value, adoption: null, history,
   };
   return { ok: true, state: { ...state, baselines: { ...state.baselines, [key]: baseline } }, baseline };
+}
+
+// 初回計測を保存し、同じ内容を当日の記録(1セット)にも追加する(FR-15)
+export function saveBaselineWithRecord(state, equipmentId, exerciseId, input, { now = new Date() } = {}) {
+  const b = saveBaseline(state, equipmentId, exerciseId, input, { now });
+  if (!b.ok) return b;
+  const r = addRecord(b.state, equipmentId, exerciseId, { weight: input.weight, reps: input.reps, sets: 1 }, { now });
+  if (!r.ok) return r;
+  return { ok: true, state: r.state, baseline: b.baseline, record: r.record };
 }
 
 // ---- 採用 ----
@@ -254,7 +263,10 @@ export function historyTracks(state) {
 export function recordValueText(r) {
   const n = (v) => String(Math.round(v * 10) / 10);
   if (r.durationMin != null) return `${n(r.durationMin)}分${r.distanceKm != null ? ` ${n(r.distanceKm)}km` : ''}`;
-  return `${r.weightKg != null ? `${n(r.weightKg)}kg` : '重量なし'}×${r.reps}回×${r.sets}セット`;
+  const eq = getEquipment(r.equipmentId);
+  const reps = `${r.reps}${repUnit(eq)}×${r.sets}セット`;
+  if (eq && eq.bodyweight && r.weightKg == null) return reps;
+  return `${r.weightKg != null ? `${n(r.weightKg)}kg` : '重量なし'}×${reps}`;
 }
 
 // ---- 部位別の履歴(FR-13) ----

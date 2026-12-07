@@ -5,7 +5,7 @@ import { calcRange, suggestAvailability } from './suggest.js';
 import { recordsOfTrack, trackKey } from './logic.js';
 import { localDateStr, daysBetween } from './util.js';
 
-export const EXPORT_DESCRIPTION = 'テニス筋トレ記録アプリの書き出し。baselines=器具ごとの初回計測(基準値。historyは過去の計測)、customExercises=登録種目(deletedAtがあるものは削除済み)、records=全記録、plan=現在の週間プラン、master=種目マスタ参照、derived=導出値(読み込み時は無視)。重量はkg。';
+export const EXPORT_DESCRIPTION = 'テニス筋トレ記録アプリの書き出し。baselines=器具ごとの初回計測(基準値。historyは過去の計測)、customExercises=登録種目(deletedAtがあるものは削除済み)、records=全記録、plan=現在の週間プラン、master=種目マスタ参照、derived=導出値(読み込み時は無視)。重量はkg。master.equipmentの repUnit が「秒」の種目は reps が保持秒数。';
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -66,7 +66,7 @@ export function buildExport(state, now = new Date()) {
     master: {
       masterVersion: MASTER_VERSION,
       tagVocabulary: [...TAG_VOCABULARY],
-      equipment: EQUIPMENT.map((e) => ({ id: e.id, name: e.name, tags: [...e.tags], recordType: e.recordType, custom: e.custom })),
+      equipment: EQUIPMENT.map((e) => ({ id: e.id, name: e.name, tags: [...e.tags], recordType: e.recordType, custom: e.custom, ...(e.repUnit ? { repUnit: e.repUnit } : {}) })),
     },
     customExercises: state.customExercises.map(exerciseOut),
     baselines: Object.values(state.baselines).map(baselineOut),
